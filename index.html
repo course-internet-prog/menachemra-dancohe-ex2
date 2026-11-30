@@ -1,10 +1,226 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>ex2</title>
-</head>
-<body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Memory Game</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+      integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+      crossorigin="anonymous"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <main class="container-fluid py-4">
+      <!-- En-tête commun du jeu -->
+      <header class="row mb-4">
+        <div class="col-12">
+          <h1 class="display-5 fw-bold">Memory Game</h1>
+          <p class="lead mb-0">
+            Click on the cards to flip them and find the matching pairs with as little flips as possible.
+          </p>
+        </div>
+      </header>
 
-</body>
+      <!-- Écran 1 : Accueil et saisie du nom -->
+      <section id="start-screen" class="row">
+        <div class="col-12 col-md-8 col-lg-6">
+          <form id="start-form" novalidate>
+            <div class="mb-3">
+              <label for="player-name-input" class="form-label">Your name:</label>
+              <input
+                type="text"
+                id="player-name-input"
+                name="playerName"
+                class="form-control"
+                maxlength="12"
+                placeholder="your name including letters and digits only"
+              />
+              <div id="name-error-msg" class="text-danger small mt-1 d-none"></div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+              <button type="submit" id="play-btn" class="btn btn-primary">Play</button>
+              <button type="button" id="settings-btn" class="btn btn-light border">Settings</button>
+              <button type="button" id="high-scores-btn" class="btn btn-light border">High Scores</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Écran 2 : Plateau de jeu -->
+      <section id="game-screen" class="d-none">
+        <div class="row align-items-center mb-3">
+          <div class="col-6">
+            <span class="fw-semibold">Attempts:</span>
+            <span id="attempts-count" class="badge bg-primary fs-6 ms-1">0</span>
+          </div>
+          <div class="col-6 text-end">
+            <button type="button" id="abandon-btn" class="btn btn-primary">Abandon</button>
+          </div>
+        </div>
+
+        <div id="game-feedback" class="row mb-3 d-none">
+          <div class="col-12">
+            <div id="loading-spinner" class="d-none align-items-center gap-2">
+              <div class="spinner-border text-primary spinner-border-sm" role="status"></div>
+              <span>Loading NASA images...</span>
+            </div>
+            <div id="game-error-alert" class="alert alert-danger d-none mb-0" role="alert"></div>
+          </div>
+        </div>
+
+        <div id="board-container" class="row g-2"></div>
+      </section>
+
+      <!-- Écran 3 : Fin de partie et classement -->
+      <section id="gameover-screen" class="d-none">
+        <div class="row mb-3">
+          <div class="col-12">
+            <div class="alert alert-info mb-0" role="alert">
+              <h2 class="h4 alert-heading">Game Over!</h2>
+              <p id="gameover-cards" class="mb-1"></p>
+              <p id="gameover-attempts" class="mb-1"></p>
+              <p id="gameover-rank" class="mb-0"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="row mb-3">
+          <div class="col-12">
+            <div class="table-responsive">
+              <table class="table table-striped align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th scope="col">Rank</th>
+                    <th scope="col">Player</th>
+                    <th scope="col">Score</th>
+                  </tr>
+                </thead>
+                <tbody id="gameover-leaderboard-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="col-12">
+            <button type="button" id="gameover-ok-btn" class="btn btn-primary">Ok</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Modale 1 : Game Settings -->
+      <div
+        class="modal fade"
+        id="settings-modal"
+        tabindex="-1"
+        aria-labelledby="settings-modal-label"
+        aria-hidden="true"
+      >
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h2 class="modal-title h5" id="settings-modal-label">Game Settings</h2>
+              <button
+                type="button"
+                class="btn-close"
+                data-bs-dismiss="modal"
+                aria-label="Close"
+              ></button>
+            </div>
+            <div class="modal-body">
+              <form id="settings-form" novalidate>
+                <div class="mb-3">
+                  <label for="rows-select" class="form-label">Number of rows:</label>
+                  <select id="rows-select" name="rows" class="form-select">
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4" selected>4</option>
+                    <option value="5">5</option>
+                  </select>
+                </div>
+
+                <div class="mb-3">
+                  <label for="cols-select" class="form-label">Number of columns:</label>
+                  <select id="cols-select" name="cols" class="form-select">
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4" selected>4</option>
+                    <option value="5">5</option>
+                  </select>
+                </div>
+
+                <div id="settings-error-msg" class="text-danger small mb-3 d-none"></div>
+
+                <div class="mb-0">
+                  <label for="delay-select" class="form-label">Delay (in seconds):</label>
+                  <select id="delay-select" name="delay" class="form-select">
+                    <option value="0.5">0.5</option>
+                    <option value="1" selected>1</option>
+                    <option value="1.5">1.5</option>
+                    <option value="2">2</option>
+                  </select>
+                </div>
+              </form>
+            </div>
+            <div class="modal-footer">
+              <button type="submit" form="settings-form" id="save-settings-btn" class="btn btn-primary">
+                Save Settings
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modale 2 : Leaderboard -->
+      <div
+        class="modal fade"
+        id="leaderboard-modal"
+        tabindex="-1"
+        aria-labelledby="leaderboard-modal-label"
+        aria-hidden="true"
+      >
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h2 class="modal-title h5" id="leaderboard-modal-label">Leaderboard</h2>
+              <button
+                type="button"
+                class="btn-close"
+                data-bs-dismiss="modal"
+                aria-label="Close"
+              ></button>
+            </div>
+            <div class="modal-body">
+              <div class="table-responsive">
+                <table class="table table-striped align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th scope="col">Rank</th>
+                      <th scope="col">Player</th>
+                      <th scope="col">Score</th>
+                    </tr>
+                  </thead>
+                  <tbody id="modal-leaderboard-body"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script
+      src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
+      integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
+      crossorigin="anonymous"
+    ></script>
+    <script type="module" src="js/app.js"></script>
+  </body>
 </html>
