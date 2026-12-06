@@ -1,6 +1,13 @@
 import { validatePlayerName, validateGridSettings } from "./validator.js";
 import { Leaderboard } from "./leaderboard.js";
 import { MemoryGame } from "./game.js";
+import {
+  setErrorMessage,
+  setActiveScreen,
+  renderBoard,
+  updateCardsInDom,
+  renderGameOverSummary
+} from "./view.js";
 
 /* Configuration par defaut conforme a l'enonce de l'exercice. */
 const gameSettings = {
@@ -21,129 +28,6 @@ function clearMismatchTimer() {
     window.clearTimeout(mismatchTimeoutId);
     mismatchTimeoutId = null;
   }
-}
-
-/* Affiche ou masque un message d'erreur dans un element DOM Bootstrap. */
-function setErrorMessage(element, message) {
-  if (!element) {
-    return;
-  }
-
-  if (message) {
-    element.textContent = message;
-    element.classList.remove("d-none");
-  } else {
-    element.textContent = "";
-    element.classList.add("d-none");
-  }
-}
-
-/* Bascule entre l'ecran d'accueil, l'ecran de jeu et l'ecran de fin de partie. */
-function setActiveScreen(screens, activeKey) {
-  screens.start.classList.toggle("d-none", activeKey !== "start");
-  screens.game.classList.toggle("d-none", activeKey !== "game");
-  screens.gameover.classList.toggle("d-none", activeKey !== "gameover");
-}
-
-/* Calcule les classes de colonnes Bootstrap pour repartir cols cartes par ligne. */
-function getCardColumnClass(cols) {
-  const safeCols = Math.max(1, Math.min(12, Number(cols) || 4));
-  const bootstrapSpan = Math.max(1, Math.floor(12 / safeCols));
-  return `col-${bootstrapSpan}`;
-}
-
-/* Met a jour l'apparence visuelle d'un bouton de carte selon son etat (face cachee, visible, trouvee). */
-function syncCardElement(cardEl, card) {
-  if (!cardEl || !card) {
-    return;
-  }
-
-  cardEl.classList.remove("btn-warning", "btn-light", "btn-success", "text-dark");
-
-  if (card.isMatched) {
-    cardEl.classList.add("btn-success");
-    cardEl.textContent = card.title || `Pair ${card.pairId + 1}`;
-  } else if (card.isFlipped) {
-    cardEl.classList.add("btn-light", "text-dark");
-    cardEl.textContent = card.title || `Pair ${card.pairId + 1}`;
-  } else {
-    cardEl.classList.add("btn-warning");
-    cardEl.textContent = "?";
-  }
-}
-
-/* Rend la grille des cartes et synchronise l'etat visuel de chaque carte. */
-function renderBoard(boardContainer, cards, cols) {
-  if (!boardContainer) {
-    return;
-  }
-
-  boardContainer.textContent = "";
-  const colClass = getCardColumnClass(cols);
-
-  cards.forEach((card) => {
-    const colDiv = document.createElement("div");
-    colDiv.className = colClass;
-
-    const cardButton = document.createElement("button");
-    cardButton.type = "button";
-    cardButton.className = "btn w-100 py-4 fw-bold fs-4 border";
-    cardButton.dataset.cardIndex = String(card.index);
-    syncCardElement(cardButton, card);
-
-    colDiv.appendChild(cardButton);
-    boardContainer.appendChild(colDiv);
-  });
-}
-
-/* Met a jour le rendu visuel pour une liste d'indices de cartes modifiees. */
-function updateCardsInDom(boardContainer, cards, indices) {
-  if (!boardContainer) {
-    return;
-  }
-
-  indices.forEach((idx) => {
-    const cardEl = boardContainer.querySelector(`[data-card-index="${idx}"]`);
-    syncCardElement(cardEl, cards[idx]);
-  });
-}
-
-/* Met a jour l'ecran Game Over avec les statistiques de la partie et le top 3. */
-function showGameOverScreen(gameoverEls, screens, gameInstance, boardInstance) {
-  const totalCards = gameInstance.getTotalCards();
-  const attempts = gameInstance.attempts;
-  const score = gameInstance.computeScore();
-
-  const rankInfo = boardInstance.recordScore({
-    displayName: gameInstance.player.displayName,
-    normalizedKey: gameInstance.player.normalizedKey,
-    score
-  });
-
-  if (gameoverEls.cards) {
-    gameoverEls.cards.textContent = `Number of cards played: ${totalCards}`;
-  }
-
-  if (gameoverEls.attempts) {
-    gameoverEls.attempts.textContent = `Number of attempts: ${attempts}`;
-  }
-
-  if (gameoverEls.rank) {
-    if (rankInfo.ranked) {
-      const displayedCount = Math.min(boardInstance.maxEntries, rankInfo.totalPlayers);
-      gameoverEls.rank.textContent = `Score: ${score}. You are ranked ${rankInfo.rank} out of ${displayedCount}`;
-    } else {
-      gameoverEls.rank.textContent = `Score: ${score}. You did not make the top ${boardInstance.maxEntries} leaderboard.`;
-    }
-  }
-
-  if (gameoverEls.heading) {
-    gameoverEls.heading.textContent =
-      gameInstance.status === "finished" ? "You Win!" : "Game Over!";
-  }
-
-  boardInstance.renderTable(gameoverEls.leaderboardBody);
-  setActiveScreen(screens, "gameover");
 }
 
 /* Initialise l'application, les formulaires, les modales, le jeu et la fin de partie. */
@@ -262,7 +146,25 @@ function initApp() {
           mismatchTimeoutId = null;
         }, outcome.delayMs);
       } else if (outcome.action === "match" && outcome.gameFinished) {
-        showGameOverScreen(gameoverEls, screens, memoryGame, leaderboard);
+        const totalCards = memoryGame.getTotalCards();
+        const attempts = memoryGame.attempts;
+        const score = memoryGame.computeScore();
+        const rankInfo = leaderboard.recordScore({
+          displayName: memoryGame.player.displayName,
+          normalizedKey: memoryGame.player.normalizedKey,
+          score
+        });
+
+        renderGameOverSummary(gameoverEls, {
+          isWin: memoryGame.status === "finished",
+          totalCards,
+          attempts,
+          score,
+          rankInfo,
+          maxEntries: leaderboard.maxEntries
+        });
+        leaderboard.renderTable(gameoverEls.leaderboardBody);
+        setActiveScreen(screens, "gameover");
       }
     });
   }
