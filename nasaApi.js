@@ -1,160 +1,122 @@
 /* Cle API NASA : definie en haut du fichier pour faciliter son remplacement lors de la correction. */
-export const API_KEY = "DEMO_KEY";
+export const API_KEY = "PQk867GFGdK99hmMk7CpDBmhtrGMLNQWjzCzkKmH";
 
-const NASA_APOD_ENDPOINT = "https://api.nasa.gov/planetary/apod";
-const MAX_LOOKBACK_DAYS = 90;
-const WINDOW_SIZE_DAYS = 14;
+/* Nouvel endpoint APOD de la NASA (pagination WordPress REST API du plus recent au plus ancien). */
+const APOD_ENDPOINT = "https://science.nasa.gov/wp-json/wp/v2/apod-basic";
+const MAX_PAGES = 25;
 
-/* Formate un objet Date local en chaine YYYY-MM-DD attendue par l'API NASA APOD. */
-function formatDateIso(dateObj) {
-  const year = dateObj.getFullYear();
-  const month = String(dateObj.getMonth() + 1).padStart(2, "0");
-  const day = String(dateObj.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+/* Cree une erreur typee afin de distinguer une panne reseau d'une erreur cote service NASA. */
+function createApiError(type, message) {
+  const err = new Error(message);
+  err.errorType = type;
+  return err;
 }
 
-/* Retourne une nouvelle Date decalee de deltaDays jours par rapport a baseDate. */
-function addDays(baseDate, deltaDays) {
-  const copy = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
-  copy.setDate(copy.getDate() + deltaDays);
-  return copy;
+/* Precharge une image dans le cache du navigateur pendant l'affichage du spinner. */
+function preloadImage(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(url);
+    img.onerror = () =>
+      reject(
+        createApiError(
+          "nasa",
+          "Could not load the images from NASA. Please try again later."
+        )
+      );
+    img.src = url;
+  });
 }
 
-/* Construit l'URL APOD pour un intervalle de dates [startDate, endDate] et la cle API. */
-function buildApodRangeUrl(startDateStr, endDateStr, apiKey = API_KEY) {
-  const url = new URL(NASA_APOD_ENDPOINT);
-  url.searchParams.set("api_key", apiKey);
-  url.searchParams.set("start_date", startDateStr);
-  url.searchParams.set("end_date", endDateStr);
-  url.searchParams.set("thumbs", "true");
-  return url.toString();
-}
+/* Recupere une page d'entrees APOD (de la plus recente a la plus ancienne) via page et per_page. */
+async function fetchApodPage(apiKey, page, perPage) {
+  const params = new URLSearchParams({
+    api_key: apiKey,
+    page: String(page),
+    per_page: String(perPage)
+  });
 
-/* Extrait une URL d'image exploitable selon le type de media APOD. */
-function resolveApodImageUrl(item) {
-  if (!item || typeof item !== "object") {
-    return "";
+  let response;
+  try {
+    response = await fetch(`${APOD_ENDPOINT}?${params.toString()}`);
+  } catch {
+    throw createApiError(
+      "network",
+      "Network error - check your internet connection and try again."
+    );
   }
 
-  if (item.media_type === "image") {
-    const candidate = item.url || item.hdurl;
-    return typeof candidate === "string" && candidate.trim() !== "" ? candidate.trim() : "";
+  if (!response.ok) {
+    throw createApiError(
+      "nasa",
+      `NASA service is unavailable right now (error ${response.status}). Please try again later.`
+    );
   }
 
-  /* Si l'entree est une video avec une vignette fournie par thumbs=true, on peut l'utiliser en secours. */
-  if (item.media_type === "video" && typeof item.thumbnail_url === "string" && item.thumbnail_url.trim() !== "") {
-    return item.thumbnail_url.trim();
+  try {
+    return await response.json();
+  } catch {
+    throw createApiError(
+      "nasa",
+      "NASA service error: invalid response format received from the API."
+    );
   }
-
-  return "";
 }
 
-/* Ajoute les nouvelles paires uniques dans pairs/seenUrls jusqu'a atteindre neededPairs. */
-function collectUniqueImagePairs(rawItems, neededPairs, pairs, seenUrls) {
-  if (!Array.isArray(rawItems)) {
+/* Extrait les paires uniques { title, imageUrl } en utilisant hdurl et en ignorant les entrees sans image. */
+function appendUniquePairsFromPage(entries, neededPairs, pairs, seenUrls) {
+  if (!Array.isArray(entries)) {
     return;
   }
 
-  for (const item of rawItems) {
+  for (let i = 0; i < entries.length; i += 1) {
     if (pairs.length >= neededPairs) {
       break;
     }
 
-    const imageUrl = resolveApodImageUrl(item);
+    const entry = entries[i];
+    const imageUrl = entry && typeof entry.hdurl === "string" ? entry.hdurl.trim() : "";
     if (!imageUrl || seenUrls.has(imageUrl)) {
       continue;
     }
 
     seenUrls.add(imageUrl);
     const title =
-      typeof item.title === "string" && item.title.trim() !== ""
-        ? item.title.trim()
+      entry && typeof entry.title === "string" && entry.title.trim() !== ""
+        ? entry.title.trim()
         : `NASA APOD ${pairs.length + 1}`;
 
-    pairs.push({
-      title,
-      imageUrl
-    });
+    pairs.push({ title, imageUrl });
   }
 }
 
-/* Cree une erreur typée pour distinguer panne reseau et erreur du service NASA. */
-function createApiError(type, message, status = null) {
-  const err = new Error(message);
-  err.errorType = type;
-  err.status = status;
-  return err;
-}
-
-/* Recupere neededPairs images uniques en partant d'aujourd'hui et en reculant dans le temps. */
+/* Recupere neededPairs images en reculant page par page puis les precharge en memoire. */
 export async function fetchApodPairs(neededPairs, apiKey = API_KEY) {
   const safeNeededPairs = Math.max(1, Number(neededPairs) || 1);
   const pairs = [];
   const seenUrls = new Set();
+  const perPage = Math.min(50, Math.max(10, safeNeededPairs * 2));
 
-  const today = new Date();
-  let windowEnd = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  let totalDaysChecked = 0;
-
-  while (pairs.length < safeNeededPairs && totalDaysChecked < MAX_LOOKBACK_DAYS) {
-    const remainingDays = MAX_LOOKBACK_DAYS - totalDaysChecked;
-    const currentWindowSpan = Math.min(WINDOW_SIZE_DAYS, remainingDays);
-    const windowStart = addDays(windowEnd, -(currentWindowSpan - 1));
-
-    const startStr = formatDateIso(windowStart);
-    const endStr = formatDateIso(windowEnd);
-    const endpointUrl = buildApodRangeUrl(startStr, endStr, apiKey);
-
-    let response;
-    try {
-      response = await fetch(endpointUrl);
-    } catch (_networkError) {
-      throw createApiError(
-        "network",
-        "Network error: unable to reach the NASA API. Please check your internet connection and try again."
-      );
+  let page = 1;
+  while (pairs.length < safeNeededPairs && page <= MAX_PAGES) {
+    const entries = await fetchApodPage(apiKey, page, perPage);
+    if (!Array.isArray(entries) || entries.length === 0) {
+      break;
     }
 
-    if (!response.ok) {
-      let detail = "";
-      try {
-        const errorPayload = await response.json();
-        if (errorPayload && typeof errorPayload.msg === "string" && errorPayload.msg.trim() !== "") {
-          detail = ` (${errorPayload.msg.trim()})`;
-        }
-      } catch (_jsonError) {
-        /* Corps d'erreur non JSON : on garde le code HTTP. */
-      }
-
-      throw createApiError(
-        "nasa",
-        `NASA service error (HTTP ${response.status})${detail}. The NASA API may be temporarily unavailable or rate-limited; please try again.`,
-        response.status
-      );
-    }
-
-    let data;
-    try {
-      data = await response.json();
-    } catch (_parseError) {
-      throw createApiError(
-        "nasa",
-        "NASA service error: invalid response format received from the API. Please try again."
-      );
-    }
-
-    collectUniqueImagePairs(data, safeNeededPairs, pairs, seenUrls);
-
-    totalDaysChecked += currentWindowSpan;
-    windowEnd = addDays(windowStart, -1);
+    appendUniquePairsFromPage(entries, safeNeededPairs, pairs, seenUrls);
+    page += 1;
   }
 
   if (pairs.length < safeNeededPairs) {
     throw createApiError(
       "nasa",
-      `NASA service error: only ${pairs.length} unique images found in the last ${MAX_LOOKBACK_DAYS} days (${safeNeededPairs} needed).`
+      "Could not load enough valid APOD images from NASA. Please try again later."
     );
   }
 
-  return pairs;
+  /* Coupe a la quantite exacte de paires necessaires et precharge les images avant l'affichage. */
+  const selectedPairs = pairs.slice(0, safeNeededPairs);
+  await Promise.all(selectedPairs.map((pair) => preloadImage(pair.imageUrl)));
+  return selectedPairs;
 }

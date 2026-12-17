@@ -29,30 +29,31 @@ export function setActiveScreen(screens, activeKey) {
   screens.gameover.classList.toggle("d-none", activeKey !== "gameover");
 }
 
-/* Calcule les classes de colonnes Bootstrap pour repartir cols cartes par ligne. */
-export function getCardColumnClass(cols) {
-  const safeCols = Math.max(1, Math.min(12, Number(cols) || 4));
-  const bootstrapSpan = Math.max(1, Math.floor(12 / safeCols));
-  return `col-${bootstrapSpan}`;
+/* Applique les classes row-cols Bootstrap sur le plateau pour gerer de 2 a 5 colonnes. */
+export function applyBoardGridColumns(boardContainer, cols) {
+  if (!boardContainer) {
+    return;
+  }
+
+  const safeCols = Math.max(2, Math.min(5, Number(cols) || 4));
+  boardContainer.className = `row g-2 row-cols-2 row-cols-sm-${Math.min(3, safeCols)} row-cols-md-${safeCols}`;
 }
 
-/* Met a jour l'apparence visuelle d'un bouton de carte : '?' face cachee ou image NASA visible. */
+/* Met a jour l'apparence visuelle d'un bouton de carte a hauteur fixe : '?' ou image NASA. */
 export function syncCardElement(cardEl, card) {
   if (!cardEl || !card) {
     return;
   }
 
-  cardEl.classList.remove("btn-warning", "btn-light", "btn-success", "text-dark", "p-1", "py-4");
+  cardEl.classList.remove("btn-warning", "btn-light", "btn-success", "text-dark", "p-1", "p-2", "fs-4", "fs-6");
   cardEl.textContent = "";
 
-  const isRevealed = Boolean(card.isFlipped || card.isMatched);
-
   if (card.isMatched) {
-    cardEl.classList.add("btn-success", "p-1");
+    cardEl.classList.add("btn-success", "p-1", "fs-6");
   } else if (card.isFlipped) {
-    cardEl.classList.add("btn-light", "text-dark", "p-1");
+    cardEl.classList.add("btn-light", "text-dark", "p-1", "fs-6");
   } else {
-    cardEl.classList.add("btn-warning", "py-4");
+    cardEl.classList.add("btn-warning", "p-2", "fs-4");
     cardEl.textContent = "?";
     return;
   }
@@ -63,31 +64,35 @@ export function syncCardElement(cardEl, card) {
     img.src = card.imageUrl;
     img.alt = label;
     img.title = label;
-    img.className = "img-fluid rounded w-100";
-    img.style.height = "120px";
+    img.className = "img-fluid rounded w-100 h-100";
     img.style.objectFit = "cover";
+    img.addEventListener("error", () => {
+      cardEl.textContent = label;
+    });
     cardEl.appendChild(img);
   } else {
     cardEl.textContent = label;
   }
 }
 
-/* Rend la grille des cartes dans le conteneur cible. */
+/* Rend la grille des cartes dans le conteneur cible avec une hauteur uniforme par carte. */
 export function renderBoard(boardContainer, cards, cols) {
   if (!boardContainer) {
     return;
   }
 
   boardContainer.textContent = "";
-  const colClass = getCardColumnClass(cols);
+  applyBoardGridColumns(boardContainer, cols);
 
   cards.forEach((card) => {
     const colDiv = document.createElement("div");
-    colDiv.className = colClass;
+    colDiv.className = "col";
 
     const cardButton = document.createElement("button");
     cardButton.type = "button";
-    cardButton.className = "btn w-100 fw-bold fs-4 border";
+    cardButton.className =
+      "btn w-100 fw-bold border d-flex align-items-center justify-content-center overflow-hidden";
+    cardButton.style.height = "130px";
     cardButton.dataset.cardIndex = String(card.index);
     syncCardElement(cardButton, card);
 

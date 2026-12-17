@@ -53,6 +53,17 @@ export class Leaderboard {
     const topScores = this.getTopScores();
     tbodyElement.textContent = "";
 
+    if (topScores.length === 0) {
+      const emptyTr = document.createElement("tr");
+      const emptyTd = document.createElement("td");
+      emptyTd.colSpan = 3;
+      emptyTd.className = "text-muted text-center";
+      emptyTd.textContent = "No scores recorded yet.";
+      emptyTr.appendChild(emptyTd);
+      tbodyElement.appendChild(emptyTr);
+      return;
+    }
+
     topScores.forEach((entry, index) => {
       const tr = document.createElement("tr");
 
