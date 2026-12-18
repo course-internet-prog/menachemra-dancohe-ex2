@@ -160,7 +160,7 @@ function initApp() {
           attemptsCountEl.textContent = String(memoryGame.attempts);
         }
 
-        renderBoard(boardContainer, memoryGame.cards, memoryGame.cols);
+        renderBoard(boardContainer, memoryGame.cards, memoryGame.cols, memoryGame.rows);
         setActiveScreen(screens, "game");
       } catch (error) {
         setErrorMessage(nameErrorMsg, formatFetchErrorMessage(error));

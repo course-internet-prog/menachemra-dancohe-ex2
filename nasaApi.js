@@ -1,18 +1,19 @@
-/* Cle API NASA : definie en haut du fichier pour faciliter son remplacement lors de la correction. */
+/* מפתח ה-API של נאס"א מוגדר בראש הקובץ כדי לאפשר החלפה נוחה בעת הבדיקה. */
 export const API_KEY = "PQk867GFGdK99hmMk7CpDBmhtrGMLNQWjzCzkKmH";
 
-/* Nouvel endpoint APOD de la NASA (pagination WordPress REST API du plus recent au plus ancien). */
+/* כתובת ה-endpoint החדשה של APOD ב-WordPress REST API (מהחדש לישן). */
 const APOD_ENDPOINT = "https://science.nasa.gov/wp-json/wp/v2/apod-basic";
 const MAX_PAGES = 25;
+const MAX_PER_PAGE = 25;
 
-/* Cree une erreur typee afin de distinguer une panne reseau d'une erreur cote service NASA. */
+/* יצירת שגיאה מסווגת כדי להבחין בין תקלת רשת לבין תקלה בצד שירות נאס"א. */
 function createApiError(type, message) {
   const err = new Error(message);
   err.errorType = type;
   return err;
 }
 
-/* Precharge une image dans le cache du navigateur pendant l'affichage du spinner. */
+/* טעינה מוקדמת של תמונה אחת לזיכרון הדפדפן בעת הצגת הספינר. */
 function preloadImage(url) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -28,7 +29,7 @@ function preloadImage(url) {
   });
 }
 
-/* Recupere une page d'entrees APOD (de la plus recente a la plus ancienne) via page et per_page. */
+/* שליפת עמוד אחד של רשומות APOD (מהחדש לישן) עם תקרת per_page של 25. */
 async function fetchApodPage(apiKey, page, perPage) {
   const params = new URLSearchParams({
     api_key: apiKey,
@@ -63,7 +64,7 @@ async function fetchApodPage(apiKey, page, perPage) {
   }
 }
 
-/* Extrait les paires uniques { title, imageUrl } en utilisant hdurl et en ignorant les entrees sans image. */
+/* חילוץ זוגות ייחודיים { title, imageUrl } מתוך עמוד, תוך דילוג על וידאו או רשומות בלי hdurl. */
 function appendUniquePairsFromPage(entries, neededPairs, pairs, seenUrls) {
   if (!Array.isArray(entries)) {
     return;
@@ -75,14 +76,18 @@ function appendUniquePairsFromPage(entries, neededPairs, pairs, seenUrls) {
     }
 
     const entry = entries[i];
-    const imageUrl = entry && typeof entry.hdurl === "string" ? entry.hdurl.trim() : "";
+    if (!entry || (entry.media_type && entry.media_type !== "image")) {
+      continue;
+    }
+
+    const imageUrl = typeof entry.hdurl === "string" ? entry.hdurl.trim() : "";
     if (!imageUrl || seenUrls.has(imageUrl)) {
       continue;
     }
 
     seenUrls.add(imageUrl);
     const title =
-      entry && typeof entry.title === "string" && entry.title.trim() !== ""
+      typeof entry.title === "string" && entry.title.trim() !== ""
         ? entry.title.trim()
         : `NASA APOD ${pairs.length + 1}`;
 
@@ -90,12 +95,12 @@ function appendUniquePairsFromPage(entries, neededPairs, pairs, seenUrls) {
   }
 }
 
-/* Recupere neededPairs images en reculant page par page puis les precharge en memoire. */
+/* שליפת כמות הזוגות הנדרשת אחורה בזמן עמוד אחר עמוד והורדה מוקדמת של התמונות. */
 export async function fetchApodPairs(neededPairs, apiKey = API_KEY) {
   const safeNeededPairs = Math.max(1, Number(neededPairs) || 1);
   const pairs = [];
   const seenUrls = new Set();
-  const perPage = Math.min(50, Math.max(10, safeNeededPairs * 2));
+  const perPage = Math.min(MAX_PER_PAGE, Math.max(10, safeNeededPairs * 2));
 
   let page = 1;
   while (pairs.length < safeNeededPairs && page <= MAX_PAGES) {
@@ -115,7 +120,7 @@ export async function fetchApodPairs(neededPairs, apiKey = API_KEY) {
     );
   }
 
-  /* Coupe a la quantite exacte de paires necessaires et precharge les images avant l'affichage. */
+  /* חיתוך לכמות המדויקת של הזוגות וטעינה מוקדמת של התמונות לפני הצגת הלוח. */
   const selectedPairs = pairs.slice(0, safeNeededPairs);
   await Promise.all(selectedPairs.map((pair) => preloadImage(pair.imageUrl)));
   return selectedPairs;
