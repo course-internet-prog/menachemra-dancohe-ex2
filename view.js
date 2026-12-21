@@ -1,4 +1,4 @@
-/* Affiche ou masque un message d'erreur dans un element DOM Bootstrap. */
+/* Shows or hides an error message in a Bootstrap DOM element. */
 export function setErrorMessage(element, message) {
   if (!element) {
     return;
@@ -13,7 +13,7 @@ export function setErrorMessage(element, message) {
   }
 }
 
-/* Affiche ou masque le spinner de chargement lors de l'appel asynchrone a l'API. */
+/* Shows or hides the loading spinner during the asynchronous API call. */
 export function setLoadingState(spinnerEl, isLoading) {
   if (!spinnerEl) {
     return;
@@ -22,14 +22,14 @@ export function setLoadingState(spinnerEl, isLoading) {
   spinnerEl.classList.toggle("d-none", !isLoading);
 }
 
-/* Bascule entre l'ecran d'accueil, l'ecran de jeu et l'ecran de fin de partie. */
+/* Switches between the start, game and game-over screens. */
 export function setActiveScreen(screens, activeKey) {
   screens.start.classList.toggle("d-none", activeKey !== "start");
   screens.game.classList.toggle("d-none", activeKey !== "game");
   screens.gameover.classList.toggle("d-none", activeKey !== "gameover");
 }
 
-/* Applique les classes row-cols Bootstrap sur le plateau pour gerer de 2 a 5 colonnes. */
+/* Applies Bootstrap row-cols classes on the board to support 2 to 5 columns. */
 export function applyBoardGridColumns(boardContainer, cols) {
   if (!boardContainer) {
     return;
@@ -39,7 +39,7 @@ export function applyBoardGridColumns(boardContainer, cols) {
   boardContainer.className = `row g-3 row-cols-2 row-cols-sm-${Math.min(3, safeCols)} row-cols-md-${safeCols}`;
 }
 
-/* Calcule une hauteur de carte confortable qui reste dans les limites de l'ecran. */
+/* Computes a comfortable card height that stays within the screen limits. */
 function computeAdaptiveCardHeight(rows) {
   const safeRows = Math.max(2, Math.min(5, Number(rows) || 4));
   const viewportHeight = typeof window !== "undefined" ? window.innerHeight : 800;
@@ -48,7 +48,7 @@ function computeAdaptiveCardHeight(rows) {
   return Math.max(120, Math.min(220, perRowHeight));
 }
 
-/* Met a jour l'interieur de la carte : carre jaune '?' ou image remplissant le cadre. */
+/* Updates the card content: yellow '?' square, or an image filling the frame. */
 export function syncCardElement(cardEl, card) {
   if (!cardEl || !card) {
     return;
@@ -83,7 +83,7 @@ export function syncCardElement(cardEl, card) {
   }
 }
 
-/* Rend la grille des cartes avec le cadre blanc/gris clair et une hauteur adaptee a l'ecran. */
+/* Renders the card grid with a white/light-grey frame and a screen-adapted height. */
 export function renderBoard(boardContainer, cards, cols, rows = 4) {
   if (!boardContainer) {
     return;
@@ -114,7 +114,7 @@ export function renderBoard(boardContainer, cards, cols, rows = 4) {
   });
 }
 
-/* Met a jour uniquement les cartes dont l'etat a change. */
+/* Updates only the cards whose state changed. */
 export function updateCardsInDom(boardContainer, cards, indices) {
   if (!boardContainer) {
     return;
@@ -126,7 +126,7 @@ export function updateCardsInDom(boardContainer, cards, indices) {
   });
 }
 
-/* Affiche les informations de fin de partie sur l'ecran Game Over. */
+/* Displays the end-of-game information on the Game Over screen. */
 export function renderGameOverSummary(
   gameoverEls,
   { isWin, totalCards, attempts, score, rankInfo, maxEntries }

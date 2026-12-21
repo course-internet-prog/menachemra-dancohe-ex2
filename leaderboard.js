@@ -1,4 +1,4 @@
-/* Gestion du classement des 3 meilleurs scores depuis le chargement de la page. */
+/* Manages the leaderboard of the 3 best scores since the page was loaded. */
 export class Leaderboard {
   constructor(maxEntries = 3) {
     this.maxEntries = maxEntries;
@@ -6,12 +6,12 @@ export class Leaderboard {
   }
 
   /*
-   * Enregistre un score (un seul score par joueur : son meilleur) et retourne :
-   * - improved : true si cette partie a cree ou ameliore le meilleur score du joueur ;
-   * - bestScore : meilleur score du joueur apres cette partie ;
-   * - ranked / rank : rang obtenu par CETTE partie (uniquement si improved), ou null hors top.
-   * Si la partie n'ameliore pas le record, le classement reste inchange et ranked vaut false,
-   * afin de ne pas annoncer un rang obtenu par une ancienne partie.
+   * Records a score (one score per player: their best) and returns:
+   * - improved: true if this game created or improved the player's best score;
+   * - bestScore: the player's best score after this game;
+   * - ranked / rank: the rank obtained by THIS game (only if improved), or null outside the top.
+   * If the game does not beat the player's record, the leaderboard is unchanged and ranked is false,
+   * so that a rank earned by an older game is not announced.
    */
   recordScore({ displayName, normalizedKey, score }) {
     const cleanKey = String(normalizedKey).toLowerCase();
@@ -39,12 +39,12 @@ export class Leaderboard {
     };
   }
 
-  /* Retourne une copie des meilleurs scores a afficher. */
+  /* Returns a copy of the best scores to display. */
   getTopScores() {
     return this.entries.slice(0, this.maxEntries).map((item) => ({ ...item }));
   }
 
-  /* Rend les lignes du tableau dans un element tbody donne. */
+  /* Renders the table rows into the given tbody element. */
   renderTable(tbodyElement) {
     if (!tbodyElement) {
       return;

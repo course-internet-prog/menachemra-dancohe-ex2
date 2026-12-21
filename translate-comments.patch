@@ -1,0 +1,578 @@
+diff --git a/game.js b/game.js
+index d1d4c2d..fa816d5 100644
+--- a/game.js
++++ b/game.js
+@@ -1,6 +1,6 @@
+ import { shuffleArray } from "./shuffle.js";
+ 
+-/* Modele d'etat d'une partie, des paires de cartes, des essais et du score. */
++/* State model of a game: card pairs, attempts and score. */
+ export class MemoryGame {
+   constructor() {
+     this.player = null;
+@@ -13,22 +13,22 @@ export class MemoryGame {
+     this.status = "idle";
+   }
+ 
+-  /* Retourne le nombre total de cartes de la grille active. */
++  /* Returns the total number of cards on the active grid. */
+   getTotalCards() {
+     return this.rows * this.cols;
+   }
+ 
+-  /* Retourne le nombre de paires necessaires pour remplir la grille. */
++  /* Returns the number of pairs needed to fill the grid. */
+   getPairCount() {
+     return this.getTotalCards() / 2;
+   }
+ 
+-  /* Verifie si toutes les cartes du plateau ont ete appariees. */
++  /* Checks whether every card on the board has been matched. */
+   areAllCardsMatched() {
+     return this.cards.length > 0 && this.cards.every((card) => card.isMatched);
+   }
+ 
+-  /* Prepare une nouvelle partie, duplique les paires et melange le plateau avec Fisher-Yates. */
++  /* Prepares a new game: duplicates the pairs and shuffles the board with Fisher-Yates. */
+   startNewGame({ player, rows, cols, delaySeconds, pairItems, rng = Math.random }) {
+     this.player = player;
+     this.rows = rows;
+@@ -41,7 +41,7 @@ export class MemoryGame {
+     const selectedPairs = pairItems.slice(0, pairCount);
+     const pairedCards = [];
+ 
+-    /* Chaque paire est dupliquee en deux cartes distinctes partageant le meme pairId. */
++    /* Each pair is duplicated into two distinct cards sharing the same pairId. */
+     selectedPairs.forEach((item, pairId) => {
+       for (let copy = 0; copy < 2; copy += 1) {
+         pairedCards.push({
+@@ -55,13 +55,13 @@ export class MemoryGame {
+       }
+     });
+ 
+-    /* Melange Fisher-Yates puis resynchronisation de l'index de chaque carte sur la grille. */
++    /* Fisher-Yates shuffle, then re-sync each card's index with its grid position. */
+     const shuffledCards = shuffleArray(pairedCards, rng);
+     this.setShuffledCards(shuffledCards);
+     this.status = "playing";
+   }
+ 
+-  /* Stocke les cartes melangees et met a jour leur position logique (index). */
++  /* Stores the shuffled cards and updates their logical position (index). */
+   setShuffledCards(shuffledCards) {
+     this.cards = shuffledCards.map((card, idx) => ({
+       ...card,
+@@ -72,7 +72,7 @@ export class MemoryGame {
+     this.flippedIndices = [];
+   }
+ 
+-  /* Traite le retournement d'une carte et retourne le resultat du tour pour la vue. */
++  /* Handles a card flip and returns the outcome of the turn for the view. */
+   flipCard(cardIndex) {
+     if (this.status !== "playing") {
+       return { action: "ignored" };
+@@ -94,7 +94,7 @@ export class MemoryGame {
+       };
+     }
+ 
+-    /* Retourner une paire de deux cartes compte pour une tentative. */
++    /* Flipping two cards counts as one attempt. */
+     this.attempts += 1;
+     const [firstIdx, secondIdx] = this.flippedIndices;
+     const firstCard = this.cards[firstIdx];
+@@ -127,7 +127,7 @@ export class MemoryGame {
+     };
+   }
+ 
+-  /* Retourne face cachee les cartes non appariees a l'issue du delai et repasse en jeu. */
++  /* Flips unmatched cards face down after the delay and resumes play. */
+   resolveMismatch(indices) {
+     if (this.status !== "resolving") {
+       return;
+@@ -144,7 +144,7 @@ export class MemoryGame {
+     this.status = "playing";
+   }
+ 
+-  /* Interrompt la partie en cours et reinitialise l'etat de la manche. */
++  /* Stops the current game and resets the round state. */
+   abandonGame() {
+     this.cards = [];
+     this.flippedIndices = [];
+@@ -152,7 +152,7 @@ export class MemoryGame {
+     this.status = "abandoned";
+   }
+ 
+-  /* Calcule le score : ((totalCards^2) * 10) / max(1, attempts), arrondi et au minimum 1. */
++  /* Computes the score: ((totalCards^2) * 10) / max(1, attempts), rounded, with a minimum of 1. */
+   computeScore() {
+     const totalCards = this.getTotalCards();
+     const safeAttempts = Math.max(1, this.attempts);
+diff --git a/index.html b/index.html
+index 7996f43..fc169e7 100644
+--- a/index.html
++++ b/index.html
+@@ -13,7 +13,7 @@
+   </head>
+   <body>
+     <main class="container-fluid py-4">
+-      <!-- En-tête commun du jeu -->
++      <!-- Common game header -->
+       <header class="row mb-4">
+         <div class="col-12">
+           <h1 class="display-5 fw-bold">Memory Game</h1>
+@@ -23,7 +23,7 @@
+         </div>
+       </header>
+ 
+-      <!-- Écran 1 : Accueil et saisie du nom -->
++      <!-- Screen 1: Home and name input -->
+       <section id="start-screen" class="row">
+         <div class="col-12 col-md-8 col-lg-6">
+           <form id="start-form" novalidate>
+@@ -54,7 +54,7 @@
+         </div>
+       </section>
+ 
+-      <!-- Écran 2 : Plateau de jeu -->
++      <!-- Screen 2: Game board -->
+       <section id="game-screen" class="d-none">
+         <div class="row align-items-center mb-3">
+           <div class="col-6">
+@@ -69,7 +69,7 @@
+         <div id="board-container" class="row g-2"></div>
+       </section>
+ 
+-      <!-- Écran 3 : Fin de partie et classement -->
++      <!-- Screen 3: Game over and leaderboard -->
+       <section id="gameover-screen" class="d-none">
+         <div class="row mb-3">
+           <div class="col-12">
+@@ -106,7 +106,7 @@
+         </div>
+       </section>
+ 
+-      <!-- Modale 1 : Game Settings -->
++      <!-- Modal 1: Game Settings -->
+       <div
+         class="modal fade"
+         id="settings-modal"
+@@ -169,7 +169,7 @@
+         </div>
+       </div>
+ 
+-      <!-- Modale 2 : Leaderboard -->
++      <!-- Modal 2: Leaderboard -->
+       <div
+         class="modal fade"
+         id="leaderboard-modal"
+diff --git a/leaderboard.js b/leaderboard.js
+index b80d3e2..6c7fdfd 100644
+--- a/leaderboard.js
++++ b/leaderboard.js
+@@ -1,4 +1,4 @@
+-/* Gestion du classement des 3 meilleurs scores depuis le chargement de la page. */
++/* Manages the leaderboard of the 3 best scores since the page was loaded. */
+ export class Leaderboard {
+   constructor(maxEntries = 3) {
+     this.maxEntries = maxEntries;
+@@ -6,12 +6,12 @@ export class Leaderboard {
+   }
+ 
+   /*
+-   * Enregistre un score (un seul score par joueur : son meilleur) et retourne :
+-   * - improved : true si cette partie a cree ou ameliore le meilleur score du joueur ;
+-   * - bestScore : meilleur score du joueur apres cette partie ;
+-   * - ranked / rank : rang obtenu par CETTE partie (uniquement si improved), ou null hors top.
+-   * Si la partie n'ameliore pas le record, le classement reste inchange et ranked vaut false,
+-   * afin de ne pas annoncer un rang obtenu par une ancienne partie.
++   * Records a score (one score per player: their best) and returns:
++   * - improved: true if this game created or improved the player's best score;
++   * - bestScore: the player's best score after this game;
++   * - ranked / rank: the rank obtained by THIS game (only if improved), or null outside the top.
++   * If the game does not beat the player's record, the leaderboard is unchanged and ranked is false,
++   * so that a rank earned by an older game is not announced.
+    */
+   recordScore({ displayName, normalizedKey, score }) {
+     const cleanKey = String(normalizedKey).toLowerCase();
+@@ -39,12 +39,12 @@ export class Leaderboard {
+     };
+   }
+ 
+-  /* Retourne une copie des meilleurs scores a afficher. */
++  /* Returns a copy of the best scores to display. */
+   getTopScores() {
+     return this.entries.slice(0, this.maxEntries).map((item) => ({ ...item }));
+   }
+ 
+-  /* Rend les lignes du tableau dans un element tbody donne. */
++  /* Renders the table rows into the given tbody element. */
+   renderTable(tbodyElement) {
+     if (!tbodyElement) {
+       return;
+diff --git a/main.js b/main.js
+index 3d7064a..94fdeaa 100644
+--- a/main.js
++++ b/main.js
+@@ -11,7 +11,7 @@ import {
+   renderGameOverSummary
+ } from "./view.js";
+ 
+-/* Etat global de session : configuration par defaut, classement, modele de partie et minuteur actif. */
++/* Session state: default settings, leaderboard, game model and active timer. */
+ const gameSettings = {
+   rows: 4,
+   cols: 4,
+@@ -24,7 +24,7 @@ const memoryGame = new MemoryGame();
+ let mismatchTimeoutId = null;
+ let isFetchingImages = false;
+ 
+-/* Nettoie le timer de retournement pour eviter qu'une paire non trouvee ne soit retournee apres un abandon ou une relance. */
++/* Clears the flip-back timer so that an unmatched pair is not flipped after an abandon or a restart. */
+ function clearMismatchTimer() {
+   if (mismatchTimeoutId !== null) {
+     window.clearTimeout(mismatchTimeoutId);
+@@ -32,7 +32,7 @@ function clearMismatchTimer() {
+   }
+ }
+ 
+-/* Reinitialise l'affichage de la grille et du compteur d'essais lors du retour a l'accueil. */
++/* Resets the board display and the attempts counter when returning to the start screen. */
+ function resetBoardDisplay(boardContainer, attemptsCountEl) {
+   if (boardContainer) {
+     boardContainer.textContent = "";
+@@ -42,7 +42,7 @@ function resetBoardDisplay(boardContainer, attemptsCountEl) {
+   }
+ }
+ 
+-/* Message d'erreur explicite : les erreurs typees (network / nasa) portent deja leur message utilisateur. */
++/* Builds the user-facing error message: typed errors (network / nasa) already carry their own message. */
+ function formatFetchErrorMessage(error) {
+   if (error?.errorType) {
+     return error.message;
+@@ -50,16 +50,16 @@ function formatFetchErrorMessage(error) {
+   return `NASA service error: ${error?.message || "unable to load images. Please try again."}`;
+ }
+ 
+-/* Point d'entree principal : cache les references DOM, instancie les modales et branche les evenements. */
++/* Main entry point: caches DOM references, creates the modals and wires up the events. */
+ function initApp() {
+-  /* References de l'ecran d'accueil, du formulaire, du spinner et du message d'erreur. */
++  /* Start screen references: form, name input, spinner and error message. */
+   const startForm = document.getElementById("start-form");
+   const playerNameInput = document.getElementById("player-name-input");
+   const nameErrorMsg = document.getElementById("name-error-msg");
+   const playBtn = document.getElementById("play-btn");
+   const loadingSpinner = document.getElementById("loading-spinner");
+ 
+-  /* References de la modale des parametres (dimensions de la grille et delai de retournement). */
++  /* Settings modal references: grid dimensions and flip-back delay. */
+   const settingsBtn = document.getElementById("settings-btn");
+   const settingsModalEl = document.getElementById("settings-modal");
+   const settingsForm = document.getElementById("settings-form");
+@@ -68,12 +68,12 @@ function initApp() {
+   const delaySelect = document.getElementById("delay-select");
+   const settingsErrorMsg = document.getElementById("settings-error-msg");
+ 
+-  /* References de la modale du classement et du tableau affiche dedans. */
++  /* Leaderboard modal references and the table displayed inside it. */
+   const highScoresBtn = document.getElementById("high-scores-btn");
+   const leaderboardModalEl = document.getElementById("leaderboard-modal");
+   const modalLeaderboardBody = document.getElementById("modal-leaderboard-body");
+ 
+-  /* Conteneurs des trois ecrans de la SPA et elements de l'ecran de jeu. */
++  /* Containers of the three screens of the app, and game screen elements. */
+   const screens = {
+     start: document.getElementById("start-screen"),
+     game: document.getElementById("game-screen"),
+@@ -84,7 +84,7 @@ function initApp() {
+   const abandonBtn = document.getElementById("abandon-btn");
+   const boardContainer = document.getElementById("board-container");
+ 
+-  /* Elements d'affichage du resume et du classement sur l'ecran de fin de partie. */
++  /* Summary and leaderboard elements of the game-over screen. */
+   const gameoverEls = {
+     heading: document.getElementById("gameover-heading"),
+     cards: document.getElementById("gameover-cards"),
+@@ -94,20 +94,20 @@ function initApp() {
+     okBtn: document.getElementById("gameover-ok-btn")
+   };
+ 
+-  /* Instanciation securisee des modales Bootstrap si le script global et l'element DOM sont presents. */
++  /* Safe creation of the Bootstrap modals, only if the global script and the DOM element are present. */
+   const settingsModal =
+     settingsModalEl && window.bootstrap ? new window.bootstrap.Modal(settingsModalEl) : null;
+   const leaderboardModal =
+     leaderboardModalEl && window.bootstrap ? new window.bootstrap.Modal(leaderboardModalEl) : null;
+ 
+-  /* Efface le message d'erreur du nom des que l'utilisateur modifie sa saisie. */
++  /* Clears the name error message as soon as the user edits the input. */
+   if (playerNameInput) {
+     playerNameInput.addEventListener("input", () => {
+       setErrorMessage(nameErrorMsg, "");
+     });
+   }
+ 
+-  /* Valide le nom, affiche le spinner, recupere les images NASA APOD et demarre la partie. */
++  /* Validates the name, shows the spinner, fetches the NASA APOD images and starts the game. */
+   if (startForm && playerNameInput) {
+     startForm.addEventListener("submit", async (event) => {
+       event.preventDefault();
+@@ -165,7 +165,7 @@ function initApp() {
+     });
+   }
+ 
+-  /* Delegation de clic sur le plateau : gere le retournement, les essais, le delai d'erreur et la victoire. */
++  /* Click delegation on the board: handles flips, attempts, the mismatch delay and the win. */
+   if (boardContainer) {
+     boardContainer.addEventListener("click", (event) => {
+       const cardEl = event.target.closest("[data-card-index]");
+@@ -216,7 +216,7 @@ function initApp() {
+     });
+   }
+ 
+-  /* Abandon de la partie en cours : coupe le timer, reinitialise l'etat et retourne a l'accueil. */
++  /* Abandons the current game: stops the timer, resets the state and returns to the start screen. */
+   if (abandonBtn) {
+     abandonBtn.addEventListener("click", () => {
+       clearMismatchTimer();
+@@ -226,7 +226,7 @@ function initApp() {
+     });
+   }
+ 
+-  /* Bouton Ok de fin de partie : nettoie le plateau et ramene l'utilisateur sur l'ecran d'accueil. */
++  /* Game-over Ok button: clears the board and returns to the start screen. */
+   if (gameoverEls.okBtn) {
+     gameoverEls.okBtn.addEventListener("click", () => {
+       resetBoardDisplay(boardContainer, attemptsCountEl);
+@@ -234,7 +234,7 @@ function initApp() {
+     });
+   }
+ 
+-  /* Ouverture de la modale Settings : pre-remplit les listes avec la configuration active. */
++  /* Opens the Settings modal: pre-fills the lists with the current configuration. */
+   if (settingsBtn && settingsModal && rowsSelect && colsSelect && delaySelect) {
+     settingsBtn.addEventListener("click", () => {
+       rowsSelect.value = String(gameSettings.rows);
+@@ -245,7 +245,7 @@ function initApp() {
+     });
+   }
+ 
+-  /* Validation et sauvegarde des parametres de grille et de delai depuis la modale Settings. */
++  /* Validates and saves the grid and delay settings from the Settings modal. */
+   if (settingsForm && rowsSelect && colsSelect && delaySelect && settingsModal) {
+     settingsForm.addEventListener("submit", (event) => {
+       event.preventDefault();
+@@ -264,7 +264,7 @@ function initApp() {
+     });
+   }
+ 
+-  /* Ouverture de la modale Leaderboard : rafraichit le tableau des 3 meilleurs scores avant affichage. */
++  /* Opens the Leaderboard modal: refreshes the top 3 table before showing it. */
+   if (highScoresBtn && leaderboardModal) {
+     highScoresBtn.addEventListener("click", () => {
+       leaderboard.renderTable(modalLeaderboardBody);
+@@ -273,7 +273,7 @@ function initApp() {
+   }
+ }
+ 
+-/* Lance initApp une fois le DOM charge, ou immediatement si le document est deja pret. */
++/* Runs initApp once the DOM is loaded, or immediately if the document is already ready. */
+ if (document.readyState === "loading") {
+   document.addEventListener("DOMContentLoaded", initApp);
+ } else {
+diff --git a/nasaApi.js b/nasaApi.js
+index d218833..e2414dc 100644
+--- a/nasaApi.js
++++ b/nasaApi.js
+@@ -1,19 +1,19 @@
+-/* מפתח ה-API של נאס"א מוגדר בראש הקובץ כדי לאפשר החלפה נוחה בעת הבדיקה. */
++/* NASA API key, defined at the top of the file so it can be easily replaced during grading. */
+ export const API_KEY = "PQk867GFGdK99hmMk7CpDBmhtrGMLNQWjzCzkKmH";
+ 
+-/* כתובת ה-endpoint החדשה של APOD ב-WordPress REST API (מהחדש לישן). */
++/* New APOD endpoint on the WordPress REST API (newest to oldest). */
+ const APOD_ENDPOINT = "https://science.nasa.gov/wp-json/wp/v2/apod-basic";
+ const MAX_PAGES = 25;
+ const MAX_PER_PAGE = 25;
+ 
+-/* יצירת שגיאה מסווגת כדי להבחין בין תקלת רשת לבין תקלה בצד שירות נאס"א. */
++/* Creates a typed error to distinguish a network failure from a NASA service failure. */
+ function createApiError(type, message) {
+   const err = new Error(message);
+   err.errorType = type;
+   return err;
+ }
+ 
+-/* טעינה מוקדמת של תמונה אחת לזיכרון הדפדפן בעת הצגת הספינר. */
++/* Preloads a single image into the browser while the spinner is shown. */
+ function preloadImage(url) {
+   return new Promise((resolve, reject) => {
+     const img = new Image();
+@@ -29,7 +29,7 @@ function preloadImage(url) {
+   });
+ }
+ 
+-/* שליפת עמוד אחד של רשומות APOD (מהחדש לישן) עם תקרת per_page של 25. */
++/* Fetches one page of APOD entries (newest to oldest), with a per_page cap of 25. */
+ async function fetchApodPage(apiKey, page, perPage) {
+   const params = new URLSearchParams({
+     api_key: apiKey,
+@@ -64,7 +64,7 @@ async function fetchApodPage(apiKey, page, perPage) {
+   }
+ }
+ 
+-/* חילוץ זוגות ייחודיים { title, imageUrl } מתוך עמוד, תוך דילוג על וידאו או רשומות בלי hdurl. */
++/* Extracts unique { title, imageUrl } pairs from a page, skipping videos and entries without hdurl. */
+ function appendUniquePairsFromPage(entries, neededPairs, pairs, seenUrls) {
+   if (!Array.isArray(entries)) {
+     return;
+@@ -95,7 +95,7 @@ function appendUniquePairsFromPage(entries, neededPairs, pairs, seenUrls) {
+   }
+ }
+ 
+-/* שליפת כמות הזוגות הנדרשת אחורה בזמן עמוד אחר עמוד והורדה מוקדמת של התמונות. */
++/* Fetches the required number of pairs going back in time, page by page, and preloads the images. */
+ export async function fetchApodPairs(neededPairs, apiKey = API_KEY) {
+   const safeNeededPairs = Math.max(1, Number(neededPairs) || 1);
+   const pairs = [];
+@@ -120,7 +120,7 @@ export async function fetchApodPairs(neededPairs, apiKey = API_KEY) {
+     );
+   }
+ 
+-  /* חיתוך לכמות המדויקת של הזוגות וטעינה מוקדמת של התמונות לפני הצגת הלוח. */
++  /* Trims to the exact number of pairs and preloads the images before the board is shown. */
+   const selectedPairs = pairs.slice(0, safeNeededPairs);
+   await Promise.all(selectedPairs.map((pair) => preloadImage(pair.imageUrl)));
+   return selectedPairs;
+diff --git a/shuffle.js b/shuffle.js
+index c53dc3e..df528dd 100644
+--- a/shuffle.js
++++ b/shuffle.js
+@@ -1,13 +1,13 @@
+-/* Melange un tableau de facon uniforme avec l'algorithme de Fisher-Yates sans muter l'entree. */
++/* Shuffles an array uniformly with the Fisher-Yates algorithm without mutating the input. */
+ export function shuffleArray(items, rng = Math.random) {
+   if (!Array.isArray(items)) {
+     return [];
+   }
+ 
+-  /* Copie superficielle afin de garder une fonction pure sans effet de bord. */
++  /* Shallow copy to keep the function pure, with no side effects. */
+   const shuffled = [...items];
+ 
+-  /* Parcours de la fin vers le debut : chaque element echange avec un indice aleatoire dans [0, i]. */
++  /* Walk from the end to the start: each element is swapped with a random index in [0, i]. */
+   for (let i = shuffled.length - 1; i > 0; i -= 1) {
+     const j = Math.floor(rng() * (i + 1));
+     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+diff --git a/validator.js b/validator.js
+index 35d0313..49ecde9 100644
+--- a/validator.js
++++ b/validator.js
+@@ -1,13 +1,13 @@
+-/* Constantes de validation du jeu et du joueur. */
++/* Validation constants for the game and the player. */
+ const MIN_GRID_SIZE = 2;
+ const MAX_GRID_SIZE = 5;
+ const MAX_NAME_LENGTH = 12;
+ const ALPHANUMERIC_REGEX = /^[A-Za-z0-9]+$/;
+ 
+-/* Construit un resultat de validation du nom en echec (evite de dupliquer la structure). */
++/* Builds a failed name-validation result (avoids duplicating the structure). */
+ const invalidName = (error) => ({ valid: false, error, displayName: "", normalizedKey: "" });
+ 
+-/* Valide le nom du joueur selon les regles de l'enonce. */
++/* Validates the player name according to the assignment rules. */
+ export function validatePlayerName(rawName) {
+   const cleanedName = String(rawName ?? "").trim();
+ 
+@@ -31,7 +31,7 @@ export function validatePlayerName(rawName) {
+   };
+ }
+ 
+-/* Valide les dimensions de la grille et la parite du nombre de cartes. */
++/* Validates the grid dimensions and that the number of cards is even. */
+ export function validateGridSettings(rawRows, rawCols) {
+   const rows = Number(rawRows);
+   const cols = Number(rawCols);
+diff --git a/view.js b/view.js
+index c7281f7..fd446e8 100644
+--- a/view.js
++++ b/view.js
+@@ -1,4 +1,4 @@
+-/* Affiche ou masque un message d'erreur dans un element DOM Bootstrap. */
++/* Shows or hides an error message in a Bootstrap DOM element. */
+ export function setErrorMessage(element, message) {
+   if (!element) {
+     return;
+@@ -13,7 +13,7 @@ export function setErrorMessage(element, message) {
+   }
+ }
+ 
+-/* Affiche ou masque le spinner de chargement lors de l'appel asynchrone a l'API. */
++/* Shows or hides the loading spinner during the asynchronous API call. */
+ export function setLoadingState(spinnerEl, isLoading) {
+   if (!spinnerEl) {
+     return;
+@@ -22,14 +22,14 @@ export function setLoadingState(spinnerEl, isLoading) {
+   spinnerEl.classList.toggle("d-none", !isLoading);
+ }
+ 
+-/* Bascule entre l'ecran d'accueil, l'ecran de jeu et l'ecran de fin de partie. */
++/* Switches between the start, game and game-over screens. */
+ export function setActiveScreen(screens, activeKey) {
+   screens.start.classList.toggle("d-none", activeKey !== "start");
+   screens.game.classList.toggle("d-none", activeKey !== "game");
+   screens.gameover.classList.toggle("d-none", activeKey !== "gameover");
+ }
+ 
+-/* Applique les classes row-cols Bootstrap sur le plateau pour gerer de 2 a 5 colonnes. */
++/* Applies Bootstrap row-cols classes on the board to support 2 to 5 columns. */
+ export function applyBoardGridColumns(boardContainer, cols) {
+   if (!boardContainer) {
+     return;
+@@ -39,7 +39,7 @@ export function applyBoardGridColumns(boardContainer, cols) {
+   boardContainer.className = `row g-3 row-cols-2 row-cols-sm-${Math.min(3, safeCols)} row-cols-md-${safeCols}`;
+ }
+ 
+-/* Calcule une hauteur de carte confortable qui reste dans les limites de l'ecran. */
++/* Computes a comfortable card height that stays within the screen limits. */
+ function computeAdaptiveCardHeight(rows) {
+   const safeRows = Math.max(2, Math.min(5, Number(rows) || 4));
+   const viewportHeight = typeof window !== "undefined" ? window.innerHeight : 800;
+@@ -48,7 +48,7 @@ function computeAdaptiveCardHeight(rows) {
+   return Math.max(120, Math.min(220, perRowHeight));
+ }
+ 
+-/* Met a jour l'interieur de la carte : carre jaune '?' ou image remplissant le cadre. */
++/* Updates the card content: yellow '?' square, or an image filling the frame. */
+ export function syncCardElement(cardEl, card) {
+   if (!cardEl || !card) {
+     return;
+@@ -83,7 +83,7 @@ export function syncCardElement(cardEl, card) {
+   }
+ }
+ 
+-/* Rend la grille des cartes avec le cadre blanc/gris clair et une hauteur adaptee a l'ecran. */
++/* Renders the card grid with a white/light-grey frame and a screen-adapted height. */
+ export function renderBoard(boardContainer, cards, cols, rows = 4) {
+   if (!boardContainer) {
+     return;
+@@ -114,7 +114,7 @@ export function renderBoard(boardContainer, cards, cols, rows = 4) {
+   });
+ }
+ 
+-/* Met a jour uniquement les cartes dont l'etat a change. */
++/* Updates only the cards whose state changed. */
+ export function updateCardsInDom(boardContainer, cards, indices) {
+   if (!boardContainer) {
+     return;
+@@ -126,7 +126,7 @@ export function updateCardsInDom(boardContainer, cards, indices) {
+   });
+ }
+ 
+-/* Affiche les informations de fin de partie sur l'ecran Game Over. */
++/* Displays the end-of-game information on the Game Over screen. */
+ export function renderGameOverSummary(
+   gameoverEls,
+   { isWin, totalCards, attempts, score, rankInfo, maxEntries }

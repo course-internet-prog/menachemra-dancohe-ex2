@@ -11,7 +11,7 @@ import {
   renderGameOverSummary
 } from "./view.js";
 
-/* Etat global de session : configuration par defaut, classement, modele de partie et minuteur actif. */
+/* Session state: default settings, leaderboard, game model and active timer. */
 const gameSettings = {
   rows: 4,
   cols: 4,
@@ -24,7 +24,7 @@ const memoryGame = new MemoryGame();
 let mismatchTimeoutId = null;
 let isFetchingImages = false;
 
-/* Nettoie le timer de retournement pour eviter qu'une paire non trouvee ne soit retournee apres un abandon ou une relance. */
+/* Clears the flip-back timer so that an unmatched pair is not flipped after an abandon or a restart. */
 function clearMismatchTimer() {
   if (mismatchTimeoutId !== null) {
     window.clearTimeout(mismatchTimeoutId);
@@ -32,7 +32,7 @@ function clearMismatchTimer() {
   }
 }
 
-/* Reinitialise l'affichage de la grille et du compteur d'essais lors du retour a l'accueil. */
+/* Resets the board display and the attempts counter when returning to the start screen. */
 function resetBoardDisplay(boardContainer, attemptsCountEl) {
   if (boardContainer) {
     boardContainer.textContent = "";
@@ -42,7 +42,7 @@ function resetBoardDisplay(boardContainer, attemptsCountEl) {
   }
 }
 
-/* Message d'erreur explicite : les erreurs typees (network / nasa) portent deja leur message utilisateur. */
+/* Builds the user-facing error message: typed errors (network / nasa) already carry their own message. */
 function formatFetchErrorMessage(error) {
   if (error?.errorType) {
     return error.message;
@@ -50,16 +50,16 @@ function formatFetchErrorMessage(error) {
   return `NASA service error: ${error?.message || "unable to load images. Please try again."}`;
 }
 
-/* Point d'entree principal : cache les references DOM, instancie les modales et branche les evenements. */
+/* Main entry point: caches DOM references, creates the modals and wires up the events. */
 function initApp() {
-  /* References de l'ecran d'accueil, du formulaire, du spinner et du message d'erreur. */
+  /* Start screen references: form, name input, spinner and error message. */
   const startForm = document.getElementById("start-form");
   const playerNameInput = document.getElementById("player-name-input");
   const nameErrorMsg = document.getElementById("name-error-msg");
   const playBtn = document.getElementById("play-btn");
   const loadingSpinner = document.getElementById("loading-spinner");
 
-  /* References de la modale des parametres (dimensions de la grille et delai de retournement). */
+  /* Settings modal references: grid dimensions and flip-back delay. */
   const settingsBtn = document.getElementById("settings-btn");
   const settingsModalEl = document.getElementById("settings-modal");
   const settingsForm = document.getElementById("settings-form");
@@ -68,12 +68,12 @@ function initApp() {
   const delaySelect = document.getElementById("delay-select");
   const settingsErrorMsg = document.getElementById("settings-error-msg");
 
-  /* References de la modale du classement et du tableau affiche dedans. */
+  /* Leaderboard modal references and the table displayed inside it. */
   const highScoresBtn = document.getElementById("high-scores-btn");
   const leaderboardModalEl = document.getElementById("leaderboard-modal");
   const modalLeaderboardBody = document.getElementById("modal-leaderboard-body");
 
-  /* Conteneurs des trois ecrans de la SPA et elements de l'ecran de jeu. */
+  /* Containers of the three screens of the app, and game screen elements. */
   const screens = {
     start: document.getElementById("start-screen"),
     game: document.getElementById("game-screen"),
@@ -84,7 +84,7 @@ function initApp() {
   const abandonBtn = document.getElementById("abandon-btn");
   const boardContainer = document.getElementById("board-container");
 
-  /* Elements d'affichage du resume et du classement sur l'ecran de fin de partie. */
+  /* Summary and leaderboard elements of the game-over screen. */
   const gameoverEls = {
     heading: document.getElementById("gameover-heading"),
     cards: document.getElementById("gameover-cards"),
@@ -94,20 +94,20 @@ function initApp() {
     okBtn: document.getElementById("gameover-ok-btn")
   };
 
-  /* Instanciation securisee des modales Bootstrap si le script global et l'element DOM sont presents. */
+  /* Safe creation of the Bootstrap modals, only if the global script and the DOM element are present. */
   const settingsModal =
     settingsModalEl && window.bootstrap ? new window.bootstrap.Modal(settingsModalEl) : null;
   const leaderboardModal =
     leaderboardModalEl && window.bootstrap ? new window.bootstrap.Modal(leaderboardModalEl) : null;
 
-  /* Efface le message d'erreur du nom des que l'utilisateur modifie sa saisie. */
+  /* Clears the name error message as soon as the user edits the input. */
   if (playerNameInput) {
     playerNameInput.addEventListener("input", () => {
       setErrorMessage(nameErrorMsg, "");
     });
   }
 
-  /* Valide le nom, affiche le spinner, recupere les images NASA APOD et demarre la partie. */
+  /* Validates the name, shows the spinner, fetches the NASA APOD images and starts the game. */
   if (startForm && playerNameInput) {
     startForm.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -165,7 +165,7 @@ function initApp() {
     });
   }
 
-  /* Delegation de clic sur le plateau : gere le retournement, les essais, le delai d'erreur et la victoire. */
+  /* Click delegation on the board: handles flips, attempts, the mismatch delay and the win. */
   if (boardContainer) {
     boardContainer.addEventListener("click", (event) => {
       const cardEl = event.target.closest("[data-card-index]");
@@ -216,7 +216,7 @@ function initApp() {
     });
   }
 
-  /* Abandon de la partie en cours : coupe le timer, reinitialise l'etat et retourne a l'accueil. */
+  /* Abandons the current game: stops the timer, resets the state and returns to the start screen. */
   if (abandonBtn) {
     abandonBtn.addEventListener("click", () => {
       clearMismatchTimer();
@@ -226,7 +226,7 @@ function initApp() {
     });
   }
 
-  /* Bouton Ok de fin de partie : nettoie le plateau et ramene l'utilisateur sur l'ecran d'accueil. */
+  /* Game-over Ok button: clears the board and returns to the start screen. */
   if (gameoverEls.okBtn) {
     gameoverEls.okBtn.addEventListener("click", () => {
       resetBoardDisplay(boardContainer, attemptsCountEl);
@@ -234,7 +234,7 @@ function initApp() {
     });
   }
 
-  /* Ouverture de la modale Settings : pre-remplit les listes avec la configuration active. */
+  /* Opens the Settings modal: pre-fills the lists with the current configuration. */
   if (settingsBtn && settingsModal && rowsSelect && colsSelect && delaySelect) {
     settingsBtn.addEventListener("click", () => {
       rowsSelect.value = String(gameSettings.rows);
@@ -245,7 +245,7 @@ function initApp() {
     });
   }
 
-  /* Validation et sauvegarde des parametres de grille et de delai depuis la modale Settings. */
+  /* Validates and saves the grid and delay settings from the Settings modal. */
   if (settingsForm && rowsSelect && colsSelect && delaySelect && settingsModal) {
     settingsForm.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -264,7 +264,7 @@ function initApp() {
     });
   }
 
-  /* Ouverture de la modale Leaderboard : rafraichit le tableau des 3 meilleurs scores avant affichage. */
+  /* Opens the Leaderboard modal: refreshes the top 3 table before showing it. */
   if (highScoresBtn && leaderboardModal) {
     highScoresBtn.addEventListener("click", () => {
       leaderboard.renderTable(modalLeaderboardBody);
@@ -273,7 +273,7 @@ function initApp() {
   }
 }
 
-/* Lance initApp une fois le DOM charge, ou immediatement si le document est deja pret. */
+/* Runs initApp once the DOM is loaded, or immediately if the document is already ready. */
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initApp);
 } else {

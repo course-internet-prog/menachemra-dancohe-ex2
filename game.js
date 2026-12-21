@@ -1,6 +1,6 @@
 import { shuffleArray } from "./shuffle.js";
 
-/* Modele d'etat d'une partie, des paires de cartes, des essais et du score. */
+/* State model of a game: card pairs, attempts and score. */
 export class MemoryGame {
   constructor() {
     this.player = null;
@@ -13,22 +13,22 @@ export class MemoryGame {
     this.status = "idle";
   }
 
-  /* Retourne le nombre total de cartes de la grille active. */
+  /* Returns the total number of cards on the active grid. */
   getTotalCards() {
     return this.rows * this.cols;
   }
 
-  /* Retourne le nombre de paires necessaires pour remplir la grille. */
+  /* Returns the number of pairs needed to fill the grid. */
   getPairCount() {
     return this.getTotalCards() / 2;
   }
 
-  /* Verifie si toutes les cartes du plateau ont ete appariees. */
+  /* Checks whether every card on the board has been matched. */
   areAllCardsMatched() {
     return this.cards.length > 0 && this.cards.every((card) => card.isMatched);
   }
 
-  /* Prepare une nouvelle partie, duplique les paires et melange le plateau avec Fisher-Yates. */
+  /* Prepares a new game: duplicates the pairs and shuffles the board with Fisher-Yates. */
   startNewGame({ player, rows, cols, delaySeconds, pairItems, rng = Math.random }) {
     this.player = player;
     this.rows = rows;
@@ -41,7 +41,7 @@ export class MemoryGame {
     const selectedPairs = pairItems.slice(0, pairCount);
     const pairedCards = [];
 
-    /* Chaque paire est dupliquee en deux cartes distinctes partageant le meme pairId. */
+    /* Each pair is duplicated into two distinct cards sharing the same pairId. */
     selectedPairs.forEach((item, pairId) => {
       for (let copy = 0; copy < 2; copy += 1) {
         pairedCards.push({
@@ -55,13 +55,13 @@ export class MemoryGame {
       }
     });
 
-    /* Melange Fisher-Yates puis resynchronisation de l'index de chaque carte sur la grille. */
+    /* Fisher-Yates shuffle, then re-sync each card's index with its grid position. */
     const shuffledCards = shuffleArray(pairedCards, rng);
     this.setShuffledCards(shuffledCards);
     this.status = "playing";
   }
 
-  /* Stocke les cartes melangees et met a jour leur position logique (index). */
+  /* Stores the shuffled cards and updates their logical position (index). */
   setShuffledCards(shuffledCards) {
     this.cards = shuffledCards.map((card, idx) => ({
       ...card,
@@ -72,7 +72,7 @@ export class MemoryGame {
     this.flippedIndices = [];
   }
 
-  /* Traite le retournement d'une carte et retourne le resultat du tour pour la vue. */
+  /* Handles a card flip and returns the outcome of the turn for the view. */
   flipCard(cardIndex) {
     if (this.status !== "playing") {
       return { action: "ignored" };
@@ -94,7 +94,7 @@ export class MemoryGame {
       };
     }
 
-    /* Retourner une paire de deux cartes compte pour une tentative. */
+    /* Flipping two cards counts as one attempt. */
     this.attempts += 1;
     const [firstIdx, secondIdx] = this.flippedIndices;
     const firstCard = this.cards[firstIdx];
@@ -127,7 +127,7 @@ export class MemoryGame {
     };
   }
 
-  /* Retourne face cachee les cartes non appariees a l'issue du delai et repasse en jeu. */
+  /* Flips unmatched cards face down after the delay and resumes play. */
   resolveMismatch(indices) {
     if (this.status !== "resolving") {
       return;
@@ -144,7 +144,7 @@ export class MemoryGame {
     this.status = "playing";
   }
 
-  /* Interrompt la partie en cours et reinitialise l'etat de la manche. */
+  /* Stops the current game and resets the round state. */
   abandonGame() {
     this.cards = [];
     this.flippedIndices = [];
@@ -152,7 +152,7 @@ export class MemoryGame {
     this.status = "abandoned";
   }
 
-  /* Calcule le score : ((totalCards^2) * 10) / max(1, attempts), arrondi et au minimum 1. */
+  /* Computes the score: ((totalCards^2) * 10) / max(1, attempts), rounded, with a minimum of 1. */
   computeScore() {
     const totalCards = this.getTotalCards();
     const safeAttempts = Math.max(1, this.attempts);

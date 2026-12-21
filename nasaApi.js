@@ -1,19 +1,19 @@
-/* מפתח ה-API של נאס"א מוגדר בראש הקובץ כדי לאפשר החלפה נוחה בעת הבדיקה. */
+/* NASA API key, defined at the top of the file so it can be easily replaced during grading. */
 export const API_KEY = "PQk867GFGdK99hmMk7CpDBmhtrGMLNQWjzCzkKmH";
 
-/* כתובת ה-endpoint החדשה של APOD ב-WordPress REST API (מהחדש לישן). */
+/* New APOD endpoint on the WordPress REST API (newest to oldest). */
 const APOD_ENDPOINT = "https://science.nasa.gov/wp-json/wp/v2/apod-basic";
 const MAX_PAGES = 25;
 const MAX_PER_PAGE = 25;
 
-/* יצירת שגיאה מסווגת כדי להבחין בין תקלת רשת לבין תקלה בצד שירות נאס"א. */
+/* Creates a typed error to distinguish a network failure from a NASA service failure. */
 function createApiError(type, message) {
   const err = new Error(message);
   err.errorType = type;
   return err;
 }
 
-/* טעינה מוקדמת של תמונה אחת לזיכרון הדפדפן בעת הצגת הספינר. */
+/* Preloads a single image into the browser while the spinner is shown. */
 function preloadImage(url) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -29,7 +29,7 @@ function preloadImage(url) {
   });
 }
 
-/* שליפת עמוד אחד של רשומות APOD (מהחדש לישן) עם תקרת per_page של 25. */
+/* Fetches one page of APOD entries (newest to oldest), with a per_page cap of 25. */
 async function fetchApodPage(apiKey, page, perPage) {
   const params = new URLSearchParams({
     api_key: apiKey,
@@ -64,7 +64,7 @@ async function fetchApodPage(apiKey, page, perPage) {
   }
 }
 
-/* חילוץ זוגות ייחודיים { title, imageUrl } מתוך עמוד, תוך דילוג על וידאו או רשומות בלי hdurl. */
+/* Extracts unique { title, imageUrl } pairs from a page, skipping videos and entries without hdurl. */
 function appendUniquePairsFromPage(entries, neededPairs, pairs, seenUrls) {
   if (!Array.isArray(entries)) {
     return;
@@ -95,7 +95,7 @@ function appendUniquePairsFromPage(entries, neededPairs, pairs, seenUrls) {
   }
 }
 
-/* שליפת כמות הזוגות הנדרשת אחורה בזמן עמוד אחר עמוד והורדה מוקדמת של התמונות. */
+/* Fetches the required number of pairs going back in time, page by page, and preloads the images. */
 export async function fetchApodPairs(neededPairs, apiKey = API_KEY) {
   const safeNeededPairs = Math.max(1, Number(neededPairs) || 1);
   const pairs = [];
@@ -120,7 +120,7 @@ export async function fetchApodPairs(neededPairs, apiKey = API_KEY) {
     );
   }
 
-  /* חיתוך לכמות המדויקת של הזוגות וטעינה מוקדמת של התמונות לפני הצגת הלוח. */
+  /* Trims to the exact number of pairs and preloads the images before the board is shown. */
   const selectedPairs = pairs.slice(0, safeNeededPairs);
   await Promise.all(selectedPairs.map((pair) => preloadImage(pair.imageUrl)));
   return selectedPairs;

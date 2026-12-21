@@ -1,13 +1,13 @@
-/* Constantes de validation du jeu et du joueur. */
+/* Validation constants for the game and the player. */
 const MIN_GRID_SIZE = 2;
 const MAX_GRID_SIZE = 5;
 const MAX_NAME_LENGTH = 12;
 const ALPHANUMERIC_REGEX = /^[A-Za-z0-9]+$/;
 
-/* Construit un resultat de validation du nom en echec (evite de dupliquer la structure). */
+/* Builds a failed name-validation result (avoids duplicating the structure). */
 const invalidName = (error) => ({ valid: false, error, displayName: "", normalizedKey: "" });
 
-/* Valide le nom du joueur selon les regles de l'enonce. */
+/* Validates the player name according to the assignment rules. */
 export function validatePlayerName(rawName) {
   const cleanedName = String(rawName ?? "").trim();
 
@@ -31,7 +31,7 @@ export function validatePlayerName(rawName) {
   };
 }
 
-/* Valide les dimensions de la grille et la parite du nombre de cartes. */
+/* Validates the grid dimensions and that the number of cards is even. */
 export function validateGridSettings(rawRows, rawCols) {
   const rows = Number(rawRows);
   const cols = Number(rawCols);
