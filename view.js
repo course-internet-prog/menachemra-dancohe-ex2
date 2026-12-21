@@ -144,7 +144,9 @@ export function renderGameOverSummary(
   }
 
   if (gameoverEls.rank) {
-    if (rankInfo.ranked) {
+    if (!rankInfo.improved) {
+      gameoverEls.rank.textContent = `Score: ${score}. This does not beat your best score (${rankInfo.bestScore}), so the leaderboard is unchanged.`;
+    } else if (rankInfo.ranked) {
       const displayedCount = Math.min(maxEntries, rankInfo.totalPlayers);
       gameoverEls.rank.textContent = `Score: ${score}. You are ranked ${rankInfo.rank} out of ${displayedCount}`;
     } else {

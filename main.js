@@ -42,21 +42,12 @@ function resetBoardDisplay(boardContainer, attemptsCountEl) {
   }
 }
 
-/* Formate un message d'erreur explicite distinguant panne reseau et erreur du service NASA. */
+/* Message d'erreur explicite : les erreurs typees (network / nasa) portent deja leur message utilisateur. */
 function formatFetchErrorMessage(error) {
-  if (!error) {
-    return "NASA service error: unable to load images. Please try again.";
-  }
-
-  if (error.errorType === "network") {
+  if (error?.errorType) {
     return error.message;
   }
-
-  if (error.errorType === "nasa") {
-    return error.message;
-  }
-
-  return `NASA service error: ${error.message || "unexpected error while loading images."}`;
+  return `NASA service error: ${error?.message || "unable to load images. Please try again."}`;
 }
 
 /* Point d'entree principal : cache les references DOM, instancie les modales et branche les evenements. */

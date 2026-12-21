@@ -5,34 +5,34 @@ export class Leaderboard {
     this.entries = [];
   }
 
-  /* Enregistre un score et retourne le rang obtenu ou un statut hors top 3. */
+  /*
+   * Enregistre un score (un seul score par joueur : son meilleur) et retourne :
+   * - improved : true si cette partie a cree ou ameliore le meilleur score du joueur ;
+   * - bestScore : meilleur score du joueur apres cette partie ;
+   * - ranked / rank : rang obtenu par CETTE partie (uniquement si improved), ou null hors top.
+   * Si la partie n'ameliore pas le record, le classement reste inchange et ranked vaut false,
+   * afin de ne pas annoncer un rang obtenu par une ancienne partie.
+   */
   recordScore({ displayName, normalizedKey, score }) {
     const cleanKey = String(normalizedKey).toLowerCase();
     const numericScore = Number(score);
 
-    const existingIndex = this.entries.findIndex((item) => item.normalizedKey === cleanKey);
-    if (existingIndex !== -1) {
-      if (numericScore > this.entries[existingIndex].score) {
-        this.entries[existingIndex] = {
-          displayName,
-          normalizedKey: cleanKey,
-          score: numericScore
-        };
-      }
-    } else {
-      this.entries.push({
-        displayName,
-        normalizedKey: cleanKey,
-        score: numericScore
-      });
+    const previous = this.entries.find((item) => item.normalizedKey === cleanKey);
+    const improved = !previous || numericScore > previous.score;
+
+    if (improved) {
+      this.entries = this.entries.filter((item) => item.normalizedKey !== cleanKey);
+      this.entries.push({ displayName, normalizedKey: cleanKey, score: numericScore });
+      this.entries.sort((a, b) => b.score - a.score);
     }
 
-    this.entries.sort((a, b) => b.score - a.score);
     const rankIndex = this.entries.findIndex((item) => item.normalizedKey === cleanKey);
-    const isTopRanked = rankIndex !== -1 && rankIndex < this.maxEntries;
+    const isTopRanked = improved && rankIndex < this.maxEntries;
 
     return {
       score: numericScore,
+      improved,
+      bestScore: this.entries[rankIndex].score,
       ranked: isTopRanked,
       rank: isTopRanked ? rankIndex + 1 : null,
       totalPlayers: this.entries.length

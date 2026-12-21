@@ -1,0 +1,195 @@
+diff --git a/leaderboard.js b/leaderboard.js
+index 9e0a697..b80d3e2 100644
+--- a/leaderboard.js
++++ b/leaderboard.js
+@@ -5,34 +5,34 @@ export class Leaderboard {
+     this.entries = [];
+   }
+ 
+-  /* Enregistre un score et retourne le rang obtenu ou un statut hors top 3. */
++  /*
++   * Enregistre un score (un seul score par joueur : son meilleur) et retourne :
++   * - improved : true si cette partie a cree ou ameliore le meilleur score du joueur ;
++   * - bestScore : meilleur score du joueur apres cette partie ;
++   * - ranked / rank : rang obtenu par CETTE partie (uniquement si improved), ou null hors top.
++   * Si la partie n'ameliore pas le record, le classement reste inchange et ranked vaut false,
++   * afin de ne pas annoncer un rang obtenu par une ancienne partie.
++   */
+   recordScore({ displayName, normalizedKey, score }) {
+     const cleanKey = String(normalizedKey).toLowerCase();
+     const numericScore = Number(score);
+ 
+-    const existingIndex = this.entries.findIndex((item) => item.normalizedKey === cleanKey);
+-    if (existingIndex !== -1) {
+-      if (numericScore > this.entries[existingIndex].score) {
+-        this.entries[existingIndex] = {
+-          displayName,
+-          normalizedKey: cleanKey,
+-          score: numericScore
+-        };
+-      }
+-    } else {
+-      this.entries.push({
+-        displayName,
+-        normalizedKey: cleanKey,
+-        score: numericScore
+-      });
++    const previous = this.entries.find((item) => item.normalizedKey === cleanKey);
++    const improved = !previous || numericScore > previous.score;
++
++    if (improved) {
++      this.entries = this.entries.filter((item) => item.normalizedKey !== cleanKey);
++      this.entries.push({ displayName, normalizedKey: cleanKey, score: numericScore });
++      this.entries.sort((a, b) => b.score - a.score);
+     }
+ 
+-    this.entries.sort((a, b) => b.score - a.score);
+     const rankIndex = this.entries.findIndex((item) => item.normalizedKey === cleanKey);
+-    const isTopRanked = rankIndex !== -1 && rankIndex < this.maxEntries;
++    const isTopRanked = improved && rankIndex < this.maxEntries;
+ 
+     return {
+       score: numericScore,
++      improved,
++      bestScore: this.entries[rankIndex].score,
+       ranked: isTopRanked,
+       rank: isTopRanked ? rankIndex + 1 : null,
+       totalPlayers: this.entries.length
+diff --git a/main.js b/main.js
+index 4b5c31c..3d7064a 100644
+--- a/main.js
++++ b/main.js
+@@ -42,21 +42,12 @@ function resetBoardDisplay(boardContainer, attemptsCountEl) {
+   }
+ }
+ 
+-/* Formate un message d'erreur explicite distinguant panne reseau et erreur du service NASA. */
++/* Message d'erreur explicite : les erreurs typees (network / nasa) portent deja leur message utilisateur. */
+ function formatFetchErrorMessage(error) {
+-  if (!error) {
+-    return "NASA service error: unable to load images. Please try again.";
+-  }
+-
+-  if (error.errorType === "network") {
+-    return error.message;
+-  }
+-
+-  if (error.errorType === "nasa") {
++  if (error?.errorType) {
+     return error.message;
+   }
+-
+-  return `NASA service error: ${error.message || "unexpected error while loading images."}`;
++  return `NASA service error: ${error?.message || "unable to load images. Please try again."}`;
+ }
+ 
+ /* Point d'entree principal : cache les references DOM, instancie les modales et branche les evenements. */
+diff --git a/validator.js b/validator.js
+index d63cb6d..35d0313 100644
+--- a/validator.js
++++ b/validator.js
+@@ -4,35 +4,23 @@ const MAX_GRID_SIZE = 5;
+ const MAX_NAME_LENGTH = 12;
+ const ALPHANUMERIC_REGEX = /^[A-Za-z0-9]+$/;
+ 
++/* Construit un resultat de validation du nom en echec (evite de dupliquer la structure). */
++const invalidName = (error) => ({ valid: false, error, displayName: "", normalizedKey: "" });
++
+ /* Valide le nom du joueur selon les regles de l'enonce. */
+ export function validatePlayerName(rawName) {
+   const cleanedName = String(rawName ?? "").trim();
+ 
+   if (cleanedName.length === 0) {
+-    return {
+-      valid: false,
+-      error: "Please enter your name (letters and digits only, up to 12 characters).",
+-      displayName: "",
+-      normalizedKey: ""
+-    };
++    return invalidName("Please enter your name (letters and digits only, up to 12 characters).");
+   }
+ 
+   if (cleanedName.length > MAX_NAME_LENGTH) {
+-    return {
+-      valid: false,
+-      error: `Name must be at most ${MAX_NAME_LENGTH} characters long.`,
+-      displayName: "",
+-      normalizedKey: ""
+-    };
++    return invalidName(`Name must be at most ${MAX_NAME_LENGTH} characters long.`);
+   }
+ 
+   if (!ALPHANUMERIC_REGEX.test(cleanedName)) {
+-    return {
+-      valid: false,
+-      error: "Your name must contain letters and digits only (no spaces or special characters).",
+-      displayName: "",
+-      normalizedKey: ""
+-    };
++    return invalidName("Your name must contain letters and digits only (no spaces or special characters).");
+   }
+ 
+   return {
+@@ -47,38 +35,16 @@ export function validatePlayerName(rawName) {
+ export function validateGridSettings(rawRows, rawCols) {
+   const rows = Number(rawRows);
+   const cols = Number(rawCols);
++  const isValidSize = (n) => Number.isInteger(n) && n >= MIN_GRID_SIZE && n <= MAX_GRID_SIZE;
++  const result = (error) => ({ valid: error === "", error, rows, cols });
+ 
+-  const validBounds =
+-    Number.isInteger(rows) &&
+-    Number.isInteger(cols) &&
+-    rows >= MIN_GRID_SIZE &&
+-    rows <= MAX_GRID_SIZE &&
+-    cols >= MIN_GRID_SIZE &&
+-    cols <= MAX_GRID_SIZE;
+-
+-  if (!validBounds) {
+-    return {
+-      valid: false,
+-      error: `Rows and columns must be integers between ${MIN_GRID_SIZE} and ${MAX_GRID_SIZE}.`,
+-      rows,
+-      cols
+-    };
++  if (!isValidSize(rows) || !isValidSize(cols)) {
++    return result(`Rows and columns must be integers between ${MIN_GRID_SIZE} and ${MAX_GRID_SIZE}.`);
+   }
+ 
+-  const totalCards = rows * cols;
+-  if (totalCards % 2 !== 0) {
+-    return {
+-      valid: false,
+-      error: "Number of cards (rows X columns) must be even, please correct your choice.",
+-      rows,
+-      cols
+-    };
++  if ((rows * cols) % 2 !== 0) {
++    return result("Number of cards (rows X columns) must be even, please correct your choice.");
+   }
+ 
+-  return {
+-    valid: true,
+-    error: "",
+-    rows,
+-    cols
+-  };
+-}
+\ No newline at end of file
++  return result("");
++}
+diff --git a/view.js b/view.js
+index 4d44170..c7281f7 100644
+--- a/view.js
++++ b/view.js
+@@ -144,7 +144,9 @@ export function renderGameOverSummary(
+   }
+ 
+   if (gameoverEls.rank) {
+-    if (rankInfo.ranked) {
++    if (!rankInfo.improved) {
++      gameoverEls.rank.textContent = `Score: ${score}. This does not beat your best score (${rankInfo.bestScore}), so the leaderboard is unchanged.`;
++    } else if (rankInfo.ranked) {
+       const displayedCount = Math.min(maxEntries, rankInfo.totalPlayers);
+       gameoverEls.rank.textContent = `Score: ${score}. You are ranked ${rankInfo.rank} out of ${displayedCount}`;
+     } else {
