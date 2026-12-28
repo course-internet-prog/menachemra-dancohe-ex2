@@ -7,26 +7,10 @@
 ## פרטי המגישים
 * **מגיש 1:** מנחם רבינוביץ 
 * **מגיש 2:** דן כהן 
-* **מאגר (Repository):** `[קישור ל-GitHub]`
 
-*(יש לעדכן את הפרטים האישיים של המגישים לפני ההגשה.)*
 
 ---
 
-## איך להריץ את התרגיל
-מכיוון שהפרויקט משתמש במודולים של JavaScript (`<script type="module">`), **אין לפתוח את `index.html` ישירות באמצעות לחיצה כפולה (`file://`)**, אלא דרך שרת מקומי כדי למנוע שגיאות CORS:
-
-1. **באמצעות VS Code (מומלץ):**
-   * פתחו את תיקיית הפרויקט ב-VS Code.
-   * התקינו את התוסף **Live Server**.
-   * לחצו לחיצה ימנית על `index.html` ובחרו **Open with Live Server**.
-2. **באמצעות Python:**
-   ```bash
-   python -m http.server 8000
-   ```
-   ואז היכנסו בדפדפן לכתובת `http://localhost:8000`.
-
----
 
 ## מבנה הפרויקט והמודולים (ES6 Modules)
 * `index.html` — שלד ה-SPA עם שלושה מסכים (`#start-screen`, `#game-screen`, `#gameover-screen`), שני מודאלים של Bootstrap (`Settings`, `Leaderboard`), וספינר טעינה.
