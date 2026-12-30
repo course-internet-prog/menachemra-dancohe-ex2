@@ -19,6 +19,33 @@
    * התקינו את התוסף **Live Server**.
    * לחצו לחיצה ימנית על `index.html` ובחרו **Open with Live Server**.
 
+
+<div dir="rtl">
+
+### הרצת האפליקציה באמצעות WebStorm
+
+מכיוון שהפרויקט משתמש במודולים של JavaScript (`<script type="module">`) ובקריאות ל-API של נאס"א, אין לפתוח את `index.html` ישירות דרך `file://`. ניתן להריץ אותו באחת משתי הדרכים הבאות:
+
+#### אפשרות 1: תצוגה מקדימה מובנית (Built-in Preview)
+1. פתחו את הקובץ `index.html` בעורך של WebStorm.
+2. רחפו עם העכבר בפינה הימנית העליונה של החלון ולחצו על סמל הדפדפן הרצוי (או לחצו קליק ימני על `index.html` ← **Open in** ← **Browser**).
+3. WebStorm יפעיל אוטומטית שרת מקומי פנימי (`http://localhost:63342/...`) ויפתח את המשחק בדפדפן.
+
+#### אפשרות 2: הרצה דרך הטרמינל המובנה
+1. פתחו את הטרמינל בתחתית WebStorm (`Alt+F12` או **View** ← **Tool Windows** ← **Terminal**) בתיקיית השורש של הפרויקט (`menachemra-dancohe-ex2`).
+2. הריצו שרת מקומי באחת הפקודות הבאות:
+
+<div dir="ltr">
+
+```bash
+# Node.js / npx
+npx --yes serve -l 3000 .
+# או:
+npx http-server -p 3000
+
+# Python
+python -m http.server 3000   
+
 ---
 
 ## מבנה הפרויקט והמודולים (ES6 Modules)
